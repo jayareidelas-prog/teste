@@ -151,7 +151,136 @@ game:GetService("UserInputService").InputBegan:Connect(function(input, gameProce
         end
     end
 end)
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 
+local Window = Rayfield:CreateWindow({
+    Name = "Auto Farm",
+    LoadingTitle = "Carregando...",
+    LoadingSubtitle = "by AI",
+    ConfigurationSaving = { Enabled = false },
+})
+
+local MainTab = Window:CreateTab("Farm", 4483362458)
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+-- =====================
+-- Variáveis configuráveis
+-- =====================
+local teleportEnabled = false
+local distanceZ = 3        -- distância horizontal (positivo = frente, negativo = atrás)
+local distanceY = -10      -- profundidade (negativo = embaixo da terra)
+
+-- =====================
+-- Buscar inimigos
+-- =====================
+local function GetAllEnemies()
+    local enemies = {}
+    for _, obj in pairs(workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj ~= LocalPlayer.Character then
+            local hum = obj:FindFirstChildOfClass("Humanoid")
+            local hrp = obj:FindFirstChild("HumanoidRootPart")
+            if hum and hrp and hum.Health > 0 then
+                if not Players:GetPlayerFromCharacter(obj) then
+                    table.insert(enemies, obj)
+                end
+            end
+        end
+    end
+    return enemies
+end
+
+local function GetClosestEnemy()
+    local myChar = LocalPlayer.Character
+    if not myChar then return nil end
+    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+    if not myHRP then return nil end
+
+    local closest, minDist = nil, math.huge
+    for _, enemy in pairs(GetAllEnemies()) do
+        local eHRP = enemy:FindFirstChild("HumanoidRootPart")
+        if eHRP then
+            local dist = (eHRP.Position - myHRP.Position).Magnitude
+            if dist < minDist then
+                minDist = dist
+                closest = enemy
+            end
+        end
+    end
+    return closest
+end
+
+-- =====================
+-- Slider: distância horizontal (Z)
+-- =====================
+MainTab:CreateSlider({
+    Name = "Distância (frente/atrás)",
+    Range = {-20, 20},
+    Increment = 1,
+    Suffix = " studs",
+    CurrentValue = 3,
+    Flag = "DistanceZ",
+    Callback = function(value)
+        distanceZ = value
+    end,
+})
+
+-- =====================
+-- Slider: profundidade (Y)
+-- =====================
+MainTab:CreateSlider({
+    Name = "Profundidade (embaixo da terra)",
+    Range = {-50, 10},
+    Increment = 1,
+    Suffix = " studs",
+    CurrentValue = -10,
+    Flag = "DistanceY",
+    Callback = function(value)
+        distanceY = value
+    end,
+})
+
+-- =====================
+-- Toggle: Auto Farm
+-- =====================
+MainTab:CreateToggle({
+    Name = "Auto Farm (Teleporte + Kill)",
+    CurrentValue = false,
+    Flag = "FarmToggle",
+    Callback = function(value)
+        teleportEnabled = value
+    end,
+})
+
+-- =====================
+-- Loop principal
+-- =====================
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        if not teleportEnabled then continue end
+
+        local myChar = LocalPlayer.Character
+        if not myChar then continue end
+        local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+        if not myHRP then continue end
+
+        local target = GetClosestEnemy()
+        if target and target:FindFirstChild("HumanoidRootPart") then
+            -- Teleporta para baixo do inimigo com distância configurável
+            local offset = CFrame.new(0, distanceY, distanceZ)
+            myHRP.CFrame = target.HumanoidRootPart.CFrame * offset
+
+            -- Mata o inimigo
+            local hum = target:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Health > 0 then
+                hum.Health = 0
+            end
+        end
+    end
+end)
+
+Rayfield:Notify({Title = "Carregado", Content = "Ajuste os sliders e ative o Auto Farm", Duration = 3})
 -- Notificação de carregamento concluído
 Rayfield:Notify({
     Title = "Script Carregado",
